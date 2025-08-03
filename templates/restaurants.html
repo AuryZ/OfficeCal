@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Nearby Restaurants</title>
+  <style>
+    #map { height: 400px; width: 100%; }
+    #restaurants { list-style: none; padding: 0; }
+    #restaurants li { margin: 5px 0; }
+  </style>
+  <script src="https://maps.googleapis.com/maps/api/js?key={{ api_key }}&libraries=places"></script>
+</head>
+<body>
+  <h1>Restaurants near {{ address }}</h1>
+  <div id="map"></div>
+  <h2>Vote for a restaurant</h2>
+  <ul id="restaurants"></ul>
+  <script>
+    const officeAddress = "{{ address|escapejs }}";
+    const votes = {};
+    function initMap() {
+      const geocoder = new google.maps.Geocoder();
+      geocoder.geocode({ address: officeAddress }, function(results, status) {
+        if (status === 'OK') {
+          const officeLoc = results[0].geometry.location;
+          const map = new google.maps.Map(document.getElementById('map'), {
+            center: officeLoc,
+            zoom: 15
+          });
+          const service = new google.maps.places.PlacesService(map);
+          service.nearbySearch({
+            location: officeLoc,
+            radius: 1500,
+            type: 'restaurant'
+          }, function(results, status) {
+            if (status === google.maps.places.PlacesServiceStatus.OK) {
+              const list = document.getElementById('restaurants');
+              results.forEach(place => {
+                const li = document.createElement('li');
+                li.textContent = place.name;
+                const btn = document.createElement('button');
+                btn.textContent = 'Vote';
+                btn.onclick = () => vote(place.name);
+                li.appendChild(btn);
+                const span = document.createElement('span');
+                span.id = 'votes-' + place.name;
+                span.style.marginLeft = '10px';
+                span.textContent = '0';
+                li.appendChild(span);
+                list.appendChild(li);
+                new google.maps.Marker({ map: map, position: place.geometry.location });
+              });
+            }
+          });
+        }
+      });
+    }
+    function vote(name) {
+      fetch('/vote', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ name })
+      }).then(r => r.json()).then(data => {
+        document.getElementById('votes-' + name).textContent = data.votes;
+      });
+    }
+    window.onload = initMap;
+  </script>
+</body>
+</html>
